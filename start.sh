@@ -188,16 +188,34 @@ if ! command -v python3 >/dev/null 2>&1; then
     fi
 fi
 
-# venv-Modul ist auf manchen Distros ein separates Paket
-if ! python3 -m venv --help >/dev/null 2>&1; then
+# venv-Modul ist auf manchen Distros ein separates Paket. Geprueft wird auch
+# ensurepip: unter Debian/Ubuntu/Mint klappt "python3 -m venv --help" auch ohne
+# das Paket, erst das Anlegen der Umgebung scheitert dann.
+if ! python3 -c "import venv, ensurepip" >/dev/null 2>&1; then
     if command -v apt-get >/dev/null 2>&1; then
         echo "Installiere python3-venv nach..."
         sudo apt-get update -qq && sudo apt-get install -y python3-venv
     fi
 fi
 
-# --- 2. Virtuelle Umgebung + Abhaengigkeiten, falls noch nicht vorhanden ---
-if [ ! -x "venv/bin/python" ]; then
+# --- 2. Virtuelle Umgebung + Abhaengigkeiten, falls noch nicht vorhanden oder
+# nicht mehr brauchbar. Dass venv/bin/python existiert, reicht als Pruefung
+# nicht: Nach einem System-Upgrade zeigt es auf ein neueres Python, das die
+# Pakete der alten Version nicht findet, und nach einer abgebrochenen
+# Installation fehlen sie ganz. Die App startete dann nie wieder
+# ("No module named 'flask'"). Deshalb werden die Pakete wirklich geladen.
+# In venv/ liegt nur, was hier neu installiert wird - keine Nutzerdaten. ---
+venv_brauchbar() {
+    [ -x "venv/bin/python" ] \
+        && ./venv/bin/python -c "import flask, requests, bs4, rapidfuzz" >/dev/null 2>&1
+}
+
+if ! venv_brauchbar; then
+    if [ -e "venv" ] || [ -L "venv" ]; then
+        echo "Die virtuelle Umgebung ist unvollstaendig oder passt nicht mehr zum"
+        echo "installierten Python - sie wird neu eingerichtet."
+        rm -rf venv
+    fi
     echo "Richte virtuelle Umgebung ein (einmalig, dauert etwas)..."
     python3 -m venv venv || { echo "Fehler beim Anlegen der virtuellen Umgebung."; exit 1; }
     ./venv/bin/pip install --quiet --upgrade pip || { echo "Fehler beim pip-Upgrade."; exit 1; }
@@ -269,8 +287,13 @@ echo
 # schreibt sie nach logs/webapp.log. Der Browser wird erst geoeffnet, wenn
 # Port 5000 wirklich antwortet - sonst zeigt er kurz eine Fehlerseite.
 nohup "$VENV_PYTHON" webapp/app.py >> logs/webapp.log 2>&1 &
+APP_ANTWORTET=""
 for _ in $(seq 1 20); do
-    if curl -s -o /dev/null --connect-timeout 1 http://127.0.0.1:5000/ 2>/dev/null; then break; fi
+    if curl -s -o /dev/null --connect-timeout 1 http://127.0.0.1:5000/ 2>/dev/null; then APP_ANTWORTET=1; break; fi
     sleep 1
 done
+if [ -z "$APP_ANTWORTET" ]; then
+    echo "Fehler: Die App antwortet nicht. Die letzten Zeilen aus logs/webapp.log:"
+    tail -n 10 logs/webapp.log
+fi
 xdg-open http://127.0.0.1:5000 >/dev/null 2>&1 || true

@@ -618,6 +618,26 @@ im Klartext:
 Abstürze der App landen **nur** in dieser Datei. In `logs/start.log` steht
 ergänzend, wie weit das Startskript gekommen ist.
 
+## „No module named 'flask'" im Protokoll
+
+Das mitinstallierte Zubehör im Ordner `venv` ist unvollständig oder passt nicht
+mehr zum Python des Systems, zum Beispiel nach einem größeren System-Update.
+Seit Version 2.3.1 erkennt das Startskript das und richtet den Ordner beim
+nächsten Start selbst neu ein. Das dauert ein paar Minuten, deine
+Sendungsliste bleibt dabei unangetastet.
+
+Klappt das nicht, hilft es von Hand. Unter Linux im Terminal:
+
+```bash
+cd ~/reality-tv-programm
+mv venv venv-alt
+./start.sh
+```
+
+Unter Windows den Ordner `venv` in `%USERPROFILE%\reality-tv-programm`
+umbenennen und `start.bat` doppelklicken. Läuft die App wieder, kann der
+umbenannte Ordner weg.
+
 ## Linux: Es passiert nichts oder es fehlt etwas
 
 Starte einmal **im Terminal** statt per Doppelklick:

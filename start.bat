@@ -150,8 +150,23 @@ if not defined PYTHON_EXE (
     echo Python gefunden unter: %PYTHON_EXE%
 )
 
-rem --- 2. Virtuelle Umgebung + Abhaengigkeiten, falls noch nicht vorhanden ---
-if not exist "venv\Scripts\python.exe" (
+rem --- 2. Virtuelle Umgebung + Abhaengigkeiten, falls noch nicht vorhanden
+rem     oder nicht mehr brauchbar. Dass venv\Scripts\python.exe existiert,
+rem     reicht als Pruefung nicht: Wird das Python dahinter deinstalliert oder
+rem     bricht die Installation ab, startete die App nie wieder. Deshalb
+rem     werden die Pakete wirklich geladen. In venv liegt nur, was hier neu
+rem     installiert wird - keine Nutzerdaten. ---
+set "VENV_OK="
+if exist "venv\Scripts\python.exe" (
+    venv\Scripts\python.exe -c "import flask, requests, bs4, rapidfuzz" >nul 2>nul
+    if not errorlevel 1 set "VENV_OK=1"
+)
+if not defined VENV_OK if exist "venv" (
+    echo Die virtuelle Umgebung ist unvollstaendig oder passt nicht mehr zum
+    echo installierten Python - sie wird neu eingerichtet.
+    rmdir /s /q venv
+)
+if not defined VENV_OK (
     echo Richte virtuelle Umgebung ein ^(einmalig, dauert etwas^)...
     %PYTHON_EXE% -m venv venv
     if errorlevel 1 (
